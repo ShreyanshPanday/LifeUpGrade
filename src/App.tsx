@@ -40,12 +40,20 @@ import type {
 } from './types';
 import { createSeedState } from './data/seed';
 import { applyTheme } from './themes/themes';
-import { loadStateFromIDB, loadStateSync, saveState } from './utils/storage';
+import {
+  clearAllStoredData,
+  createCleanState,
+  flushSaveState,
+  loadStateFromIDB,
+  loadStateSync,
+  saveState,
+} from './utils/storage';
 import { formatStopwatch, toDateKey, uid } from './utils/date';
 import { TileGrid } from './components/TileGrid';
 import { TileGalleryModal } from './components/TileGalleryModal';
 import { ThemePickerModal } from './components/ThemePickerModal';
 import { OffDayModal, OFF_DAY_REASONS } from './components/OffDayModal';
+import { OnboardingWizard } from './components/OnboardingWizard';
 import { DashboardTileContent } from './components/tiles/DashboardTiles';
 import { HabitsView } from './components/views/HabitsView';
 import { TimelineView } from './components/views/TimelineView';
@@ -79,7 +87,11 @@ const NAV_ITEMS: { id: ViewId; label: string; icon: React.FC<{ className?: strin
 ];
 
 export default function App() {
-  const [state, setState] = useState<AppState>(() => loadStateSync() ?? createSeedState());
+  const [state, setState] = useState<AppState>(() => loadStateSync() ?? createCleanState());
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
+    const saved = loadStateSync();
+    return !saved || saved.profile?.onboardingComplete === false;
+  });
   const [view, setView] = useState<ViewId>(() => {
     if (typeof window !== 'undefined') {
       const v = new URLSearchParams(window.location.search).get('view') as ViewId | null;
@@ -102,7 +114,10 @@ export default function App() {
   useEffect(() => {
     if (!loadStateSync()) {
       loadStateFromIDB().then((saved) => {
-        if (saved) setState(saved);
+        if (saved) {
+          setState(saved);
+          setShowOnboarding(saved.profile?.onboardingComplete === false);
+        }
       });
     }
   }, []);
@@ -112,19 +127,33 @@ export default function App() {
     applyTheme(state.theme);
   }, [state.theme]);
 
-  // Persist offline automatically
+  // Persist offline automatically (debounced inside saveState)
   useEffect(() => {
     saveState(state);
   }, [state]);
 
-  // Sync native Android notification permissions & exact alarms
+  // Flush any pending save before tab/app closes
+  useEffect(() => {
+    const flush = () => flushSaveState();
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', flush);
+    };
+  }, []);
+
+  // Sync native Android notification permissions & exact alarms (debounced)
   useEffect(() => {
     checkNotificationPermissionAsync().then((perm) => setNotifPerm(perm));
   }, []);
 
   useEffect(() => {
-    const mutedToday = !!state.offDays?.[toDateKey()]?.muteNotifications;
-    syncNativeTimeReminders(state.reminders, mutedToday);
+    const id = setTimeout(() => {
+      const mutedToday = !!state.offDays?.[toDateKey()]?.muteNotifications;
+      syncNativeTimeReminders(state.reminders, mutedToday);
+    }, 800);
+    return () => clearTimeout(id);
   }, [state.reminders, state.offDays]);
 
   // Reset scroll position when switching views
@@ -144,10 +173,10 @@ export default function App() {
     };
   }, []);
 
-  // Active stopwatch ticker
+  // Active stopwatch ticker (1s for lighter CPU on mobile)
   useEffect(() => {
     if (!state.activeTimer.running) return;
-    const id = setInterval(() => setNowTick(Date.now()), 500);
+    const id = setInterval(() => setNowTick(Date.now()), 1000);
     return () => clearInterval(id);
   }, [state.activeTimer.running]);
 
@@ -1221,10 +1250,22 @@ export default function App() {
                 setState((prev) => ({ ...prev, profile: { ...prev.profile, ...patch } }))
               }
               onImportState={(next) => setState(next)}
-              onResetAll={() => {
-                setState(createSeedState());
-                notify('Reset complete', 'Restored fresh starter workspace.', 'info');
+              onResetFresh={async () => {
+                await clearAllStoredData();
+                setState(createCleanState());
+                setView('dashboard');
+                setShowOnboarding(true);
+                notify('Fresh start ready', 'All old data cleared. Let’s personalize your app!', 'success');
               }}
+              onLoadDemo={() => {
+                const demo = createSeedState();
+                demo.profile.onboardingComplete = true;
+                setState(demo);
+                setView('dashboard');
+                setShowOnboarding(false);
+                notify('Demo data loaded', 'Explore sample habits, charts, and wrap-ups.', 'info');
+              }}
+              onOpenOnboarding={() => setShowOnboarding(true)}
               onNotify={notify}
             />
           )}
@@ -1271,6 +1312,26 @@ export default function App() {
         onClose={() => setShowOffDayModal(false)}
         onSaveOffDay={saveOffDay}
         onRemoveOffDay={removeOffDay}
+      />
+      <OnboardingWizard
+        key={showOnboarding ? 'open' : 'closed'}
+        open={showOnboarding}
+        initialProfile={state.profile}
+        onClose={state.profile.onboardingComplete ? () => setShowOnboarding(false) : undefined}
+        onComplete={(nextState) => {
+          setState(nextState);
+          setView('dashboard');
+          setShowOnboarding(false);
+          notify('Welcome to LifeUpGrade! ✨', `Personalized for ${nextState.profile.name}.`, 'success');
+        }}
+        onLoadDemo={() => {
+          const demo = createSeedState();
+          demo.profile.onboardingComplete = true;
+          setState(demo);
+          setView('dashboard');
+          setShowOnboarding(false);
+          notify('Sample workspace loaded', 'You can reset anytime in Settings.', 'info');
+        }}
       />
 
       {/* Toast Stack */}

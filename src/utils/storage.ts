@@ -1,9 +1,14 @@
 import type { AppState } from '../types';
+import { DEFAULT_TILES } from '../data/seed';
 
 const LS_KEY = 'lifeupgrade_state_v1';
 const DB_NAME = 'lifeupgrade_db';
 const STORE_NAME = 'kv';
 const DB_KEY = 'app_state';
+
+let dbPromise: Promise<IDBDatabase> | null = null;
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingState: AppState | null = null;
 
 function migrateState(raw: AppState): AppState {
   return {
@@ -12,6 +17,7 @@ function migrateState(raw: AppState): AppState {
       ...raw.profile,
       survivalMode: raw.profile?.survivalMode ?? false,
       monthlyGraceBudget: raw.profile?.monthlyGraceBudget ?? 3,
+      onboardingComplete: raw.profile?.onboardingComplete ?? true,
     },
     habits: (raw.habits ?? []).map((h) => ({
       ...h,
@@ -25,9 +31,64 @@ function migrateState(raw: AppState): AppState {
   };
 }
 
-function openDB(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+export function createCleanState(): AppState {
+  return {
+    version: 1,
+    theme: 'soft',
+    profile: {
+      name: 'Friend',
+      lifestyle: 'custom',
+      wakeTime: '07:00',
+      sleepTime: '23:00',
+      dailyGoalMinutes: 240,
+      defaultGeofenceRadius: 200,
+      locationAutoEnabled: false,
+      simulationMode: false,
+      aiProvider: 'offline',
+      activeModules: DEFAULT_TILES.filter((t) => t.visible).map((t) => t.id),
+      notificationsEnabled: false,
+      survivalMode: false,
+      monthlyGraceBudget: 3,
+      onboardingComplete: false,
+    },
+    categories: [
+      { id: 'career', name: 'Career & Study', color: '#4d7c68', icon: 'Briefcase' },
+      { id: 'health', name: 'Health & Fitness', color: '#2f855a', icon: 'HeartPulse' },
+      { id: 'mind', name: 'Mind & Learning', color: '#6366f1', icon: 'BookOpen' },
+      { id: 'social', name: 'Family & Friends', color: '#d97706', icon: 'Users' },
+      { id: 'finance', name: 'Finance & Admin', color: '#0284c7', icon: 'Wallet' },
+      { id: 'leisure', name: 'Rest & Leisure', color: '#c0564b', icon: 'Smartphone' },
+    ],
+    identities: [],
+    habits: [],
+    tasks: [],
+    timeLogs: [],
+    places: [],
+    trips: [],
+    currentPlaceId: null,
+    isOutOfHouse: false,
+    reminders: [],
+    wrapUps: {},
+    dailyNotes: {},
+    timelineBlocks: [],
+    offDays: {},
+    tiles: DEFAULT_TILES.map((t) => ({ ...t })),
+    activeTimer: {
+      running: false,
+      label: 'Focus Session',
+      categoryId: 'career',
+      scorecard: '+',
+      startedAt: null,
+      elapsedMs: 0,
+    },
+  };
+}
+
+function getDB(): Promise<IDBDatabase> {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
+      dbPromise = null;
       return reject(new Error('IndexedDB unavailable'));
     }
     const req = indexedDB.open(DB_NAME, 1);
@@ -37,9 +98,19 @@ function openDB(): Promise<IDBDatabase> {
         db.createObjectStore(STORE_NAME);
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onclose = () => {
+        dbPromise = null;
+      };
+      resolve(db);
+    };
+    req.onerror = () => {
+      dbPromise = null;
+      reject(req.error);
+    };
   });
+  return dbPromise;
 }
 
 export function loadStateSync(): AppState | null {
@@ -54,7 +125,7 @@ export function loadStateSync(): AppState | null {
 
 export async function loadStateFromIDB(): Promise<AppState | null> {
   try {
-    const db = await openDB();
+    const db = await getDB();
     return await new Promise((resolve) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const req = tx.objectStore(STORE_NAME).get(DB_KEY);
@@ -66,18 +137,66 @@ export async function loadStateFromIDB(): Promise<AppState | null> {
   }
 }
 
-export function saveState(state: AppState): void {
+function writeNow(state: AppState): void {
   try {
     localStorage.setItem(LS_KEY, JSON.stringify(state));
   } catch {
     // quota fallback — IndexedDB handles larger payloads
   }
-  openDB()
+  getDB()
     .then((db) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       tx.objectStore(STORE_NAME).put(state, DB_KEY);
     })
     .catch(() => {});
+}
+
+/** Debounced save so typing, sliders, and toggles never freeze mobile WebView */
+export function saveState(state: AppState): void {
+  pendingState = state;
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    if (pendingState) {
+      const snapshot = pendingState;
+      pendingState = null;
+      writeNow(snapshot);
+    }
+  }, 450);
+}
+
+/** Flush any queued save immediately (e.g., on pagehide / visibilitychange) */
+export function flushSaveState(): void {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  if (pendingState) {
+    const snapshot = pendingState;
+    pendingState = null;
+    writeNow(snapshot);
+  }
+}
+
+/** Completely wipe localStorage + IndexedDB (never relies on window.confirm) */
+export async function clearAllStoredData(): Promise<void> {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  pendingState = null;
+  try {
+    localStorage.removeItem(LS_KEY);
+  } catch {}
+  try {
+    const db = await getDB();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const req = tx.objectStore(STORE_NAME).delete(DB_KEY);
+      req.onsuccess = () => resolve();
+      req.onerror = () => resolve();
+    });
+  } catch {}
 }
 
 export function exportStateJSON(state: AppState): string {

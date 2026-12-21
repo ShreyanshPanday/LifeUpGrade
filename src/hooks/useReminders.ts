@@ -8,17 +8,19 @@ interface UseRemindersOptions {
 }
 
 /**
- * Fires:
- * 1) Time-only reminders at matching HH:mm & repeat rule
- * 2) Location-only reminders when arriving/leaving within 100-200m of a saved place
- * 3) Combined Time + Location reminders ONLY when both conditions match!
+ * Fires reminders using refs so intervals never reset on unrelated renders.
  */
 export function useReminders({ state, onTrigger }: UseRemindersOptions) {
   const firedMinuteRef = useRef<Set<string>>(new Set());
   const prevPlaceRef = useRef<string | null>(state.isOutOfHouse ? null : state.currentPlaceId);
+  const stateRef = useRef(state);
+  const onTriggerRef = useRef(onTrigger);
+
+  stateRef.current = state;
+  onTriggerRef.current = onTrigger;
 
   const checkDayAllowed = (r: SmartReminder, now: Date) => {
-    const day = now.getDay(); // 0=Sun..6=Sat
+    const day = now.getDay();
     if (r.repeat === 'daily') return true;
     if (r.repeat === 'weekdays') return day >= 1 && day <= 5;
     if (r.repeat === 'weekly') return true;
@@ -28,17 +30,19 @@ export function useReminders({ state, onTrigger }: UseRemindersOptions) {
     return true;
   };
 
-  // Time & Time+Location check every 20 seconds
+  // Single stable 30-second ticker (never torn down on re-renders)
   useEffect(() => {
     const tick = () => {
+      const s = stateRef.current;
       const now = new Date();
       const todayKey = toDateKey(now);
-      if (state.offDays?.[todayKey]?.muteNotifications) return; // muted on Rest / Off Day
+      if (s.offDays?.[todayKey]?.muteNotifications) return;
+
       const nowMins = now.getHours() * 60 + now.getMinutes();
       const minuteKey = `${todayKey}_${now.getHours()}:${now.getMinutes()}`;
-      const activePlaceId = state.isOutOfHouse ? null : state.currentPlaceId;
+      const activePlaceId = s.isOutOfHouse ? null : s.currentPlaceId;
 
-      for (const r of state.reminders) {
+      for (const r of s.reminders) {
         if (!r.enabled || !checkDayAllowed(r, now)) continue;
         const fireId = `${r.id}_${minuteKey}`;
         if (firedMinuteRef.current.has(fireId)) continue;
@@ -46,7 +50,7 @@ export function useReminders({ state, onTrigger }: UseRemindersOptions) {
         if (r.mode === 'time' && r.time) {
           if (timeStringToMinutes(r.time) === nowMins) {
             firedMinuteRef.current.add(fireId);
-            onTrigger(r, `Scheduled for ${r.time}`);
+            onTriggerRef.current(r, `Scheduled for ${r.time}`);
           }
         } else if (r.mode === 'both' && r.time && r.placeId) {
           const target = timeStringToMinutes(r.time);
@@ -56,29 +60,37 @@ export function useReminders({ state, onTrigger }: UseRemindersOptions) {
             r.placeTrigger === 'exit' ? activePlaceId !== r.placeId : activePlaceId === r.placeId;
           if (inTimeWindow && atPlace && nowMins === target) {
             firedMinuteRef.current.add(fireId);
-            const pName = state.places.find((p) => p.id === r.placeId)?.name ?? 'saved place';
-            onTrigger(r, `Time ${r.time} + ${r.placeTrigger === 'exit' ? 'Away from' : 'At'} ${pName}`);
+            const pName = s.places.find((p) => p.id === r.placeId)?.name ?? 'saved place';
+            onTriggerRef.current(
+              r,
+              `Time ${r.time} + ${r.placeTrigger === 'exit' ? 'Away from' : 'At'} ${pName}`
+            );
           }
         }
       }
+      // Keep firedMinuteRef bounded
+      if (firedMinuteRef.current.size > 200) {
+        firedMinuteRef.current.clear();
+      }
     };
 
-    const id = setInterval(tick, 20000);
+    const id = setInterval(tick, 30000);
     return () => clearInterval(id);
-  }, [state.reminders, state.currentPlaceId, state.isOutOfHouse, state.places, state.offDays, onTrigger]);
+  }, []);
 
-  // Location transitions trigger 'location' & 'both' reminders immediately
+  // Trigger location & combined reminders on actual place transitions only
+  const activePlaceId = state.isOutOfHouse ? null : state.currentPlaceId;
   useEffect(() => {
-    const activePlaceId = state.isOutOfHouse ? null : state.currentPlaceId;
     const prev = prevPlaceRef.current;
     if (prev === activePlaceId) return;
     prevPlaceRef.current = activePlaceId;
 
+    const s = stateRef.current;
     const now = new Date();
-    if (state.offDays?.[toDateKey(now)]?.muteNotifications) return; // muted on Rest / Off Day
+    if (s.offDays?.[toDateKey(now)]?.muteNotifications) return;
     const nowMins = now.getHours() * 60 + now.getMinutes();
 
-    for (const r of state.reminders) {
+    for (const r of s.reminders) {
       if (!r.enabled || !r.placeId || !checkDayAllowed(r, now)) continue;
       if (r.mode !== 'location' && r.mode !== 'both') continue;
 
@@ -86,9 +98,9 @@ export function useReminders({ state, onTrigger }: UseRemindersOptions) {
       const exited = r.placeTrigger === 'exit' && prev === r.placeId && activePlaceId !== r.placeId;
       if (!entered && !exited) continue;
 
-      const pName = state.places.find((p) => p.id === r.placeId)?.name ?? 'place';
+      const pName = s.places.find((p) => p.id === r.placeId)?.name ?? 'place';
       if (r.mode === 'location') {
-        onTrigger(
+        onTriggerRef.current(
           r,
           entered
             ? `Arrived within ${r.radiusMeters}m of ${pName}`
@@ -98,12 +110,12 @@ export function useReminders({ state, onTrigger }: UseRemindersOptions) {
         const target = timeStringToMinutes(r.time);
         const windowHalf = (r.timeWindowMinutes ?? 90) / 2;
         if (Math.abs(nowMins - target) <= windowHalf) {
-          onTrigger(
+          onTriggerRef.current(
             r,
             `${entered ? 'Arrived at' : 'Left'} ${pName} during ${r.time} window`
           );
         }
       }
     }
-  }, [state.currentPlaceId, state.isOutOfHouse, state.reminders, state.places, state.offDays, onTrigger]);
+  }, [activePlaceId]);
 }

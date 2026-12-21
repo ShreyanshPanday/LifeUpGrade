@@ -1,5 +1,6 @@
-import React, { useRef } from 'react';
-import { Check, Download, Palette, RotateCcw, Upload, User, WifiOff } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Check, Download, Palette, RotateCcw, Sparkles, Upload, User, WifiOff } from 'lucide-react';
 import type { AppState, ThemeId, UserProfile } from '../../types';
 import { THEMES } from '../../themes/themes';
 import {
@@ -16,7 +17,9 @@ interface SettingsViewProps {
   onSelectTheme: (id: ThemeId) => void;
   onUpdateProfile: (patch: Partial<UserProfile>) => void;
   onImportState: (next: AppState) => void;
-  onResetAll: () => void;
+  onResetFresh: () => void;
+  onLoadDemo: () => void;
+  onOpenOnboarding: () => void;
   onNotify: (title: string, message: string, kind?: 'success' | 'warning' | 'info') => void;
 }
 
@@ -34,10 +37,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSelectTheme,
   onUpdateProfile,
   onImportState,
-  onResetAll,
+  onResetFresh,
+  onLoadDemo,
+  onOpenOnboarding,
   onNotify,
 }) => {
   const fileRef = useRef<HTMLInputElement>(null);
+  const [showResetModal, setShowResetModal] = useState(false);
 
   const handleExport = () => {
     const json = exportStateJSON(state);
@@ -225,14 +231,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <input ref={fileRef} type="file" accept=".json" onChange={handleImport} className="hidden" />
           <button
             type="button"
-            onClick={() => {
-              if (confirm('Reset all data back to the clean starter template?')) {
-                onResetAll();
-              }
-            }}
+            onClick={onOpenOnboarding}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-accent-soft text-accent text-xs font-bold"
+          >
+            <Sparkles className="w-4 h-4" /> Customize Setup Wizard
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowResetModal(true)}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-neg-soft text-neg text-xs font-semibold ml-auto"
           >
-            <RotateCcw className="w-4 h-4" /> Reset Demo Data
+            <RotateCcw className="w-4 h-4" /> Reset All Data
           </button>
         </div>
         <div className="pt-3 border-t border-border space-y-2">
@@ -269,6 +278,57 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Custom In-App Reset Modal (works reliably on Android WebView — never uses window.confirm!) */}
+      {showResetModal &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm"
+            onClick={() => setShowResetModal(false)}
+          >
+            <div
+              className="tile-card w-full max-w-md p-5 space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div>
+                <h3 className="text-lg font-extrabold text-text">Reset LifeUpGrade Data?</h3>
+                <p className="text-xs text-muted mt-1">
+                  This clears all saved habits, tasks, notes, time logs, trips, and settings from this device (localStorage &amp; IndexedDB). Export a JSON backup first if you want to keep anything!
+                </p>
+              </div>
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowResetModal(false);
+                    onResetFresh();
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-neg text-white text-xs font-bold hover:opacity-90"
+                >
+                  Wipe Everything &amp; Start Fresh Setup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowResetModal(false);
+                    onLoadDemo();
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-surface-2 border border-border text-text text-xs font-semibold hover:border-accent"
+                >
+                  Reset to Sample Demo Data
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowResetModal(false)}
+                  className="w-full py-2 rounded-xl text-xs font-semibold text-muted hover:text-text"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

@@ -11,40 +11,56 @@ interface UseGeofenceOptions {
 
 /**
  * Watches GPS position when `profile.locationAutoEnabled` is true.
- * Within 100-200m (each place's radiusMeters) -> marks arrived.
- * Leaving all places (especially Home) -> marks "Out of House".
+ * Uses refs for callbacks & places so the watcher never restarts in a loop.
  */
 export function useGeofence({ state, onArrive, onCoords, onError }: UseGeofenceOptions) {
-  const lastPlaceRef = useRef<string | null | undefined>(state.currentPlaceId);
+  const lastPlaceRef = useRef<string | null>(state.isOutOfHouse ? null : state.currentPlaceId);
+  const placesRef = useRef(state.places);
+  const onArriveRef = useRef(onArrive);
+  const onCoordsRef = useRef(onCoords);
+  const onErrorRef = useRef(onError);
+  const lastCoordEmitRef = useRef(0);
+
   lastPlaceRef.current = state.isOutOfHouse ? null : state.currentPlaceId;
+  placesRef.current = state.places;
+  onArriveRef.current = onArrive;
+  onCoordsRef.current = onCoords;
+  onErrorRef.current = onError;
+
+  const enabled = state.profile.locationAutoEnabled;
 
   useEffect(() => {
-    if (!state.profile.locationAutoEnabled) return;
+    if (!enabled) return;
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      onError?.('Geolocation is not supported in this browser. Use manual check-in.');
+      onErrorRef.current?.('Geolocation is not supported here. Use manual check-in.');
       return;
     }
 
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
         const { latitude, longitude, accuracy } = pos.coords;
-        onCoords?.(latitude, longitude, accuracy);
-        const match = findMatchingPlace(latitude, longitude, state.places);
+        const now = Date.now();
+        // Throttle UI coordinate updates to at most once every 10s
+        if (now - lastCoordEmitRef.current > 10000) {
+          lastCoordEmitRef.current = now;
+          onCoordsRef.current?.(latitude, longitude, accuracy);
+        }
+        const match = findMatchingPlace(latitude, longitude, placesRef.current);
         const nextPlaceId = match ? match.place.id : null;
         if (nextPlaceId !== lastPlaceRef.current) {
-          onArrive(nextPlaceId, 'auto');
+          onArriveRef.current(nextPlaceId, 'auto');
         }
       },
       (err) => {
-        onError?.(err.message || 'Could not read GPS location. Manual check-in stays available offline.');
+        onErrorRef.current?.(err.message || 'Could not read GPS location. Manual check-in works offline.');
       },
       {
-        enableHighAccuracy: true,
-        maximumAge: 15000,
-        timeout: 20000,
+        enableHighAccuracy: false,
+        maximumAge: 30000,
+        timeout: 25000,
       }
     );
 
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [state.profile.locationAutoEnabled, state.places, onArrive, onCoords, onError]);
+  }, [enabled]);
 }

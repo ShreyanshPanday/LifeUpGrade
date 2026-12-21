@@ -13,11 +13,10 @@
   body {
     background-color: var(--bg);
     background-image: var(--bg-pattern);
-    background-attachment: fixed;
     color: var(--text);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
-    transition: background-color 0.28s ease, color 0.22s ease;
+    transition: background-color 0.25s ease, color 0.2s ease;
   }
 
   h1, h2, h3 {
@@ -76,9 +75,9 @@
 }
 
 .glass-bar {
-  background: color-mix(in srgb, var(--surface) 84%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-color: var(--border);
 }
 

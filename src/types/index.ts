@@ -231,6 +231,7 @@ export interface UserProfile {
   notificationsEnabled: boolean;
   survivalMode?: boolean; // Low-energy mode showing core 2-min habits
   monthlyGraceBudget?: number; // default 3 grace days/month
+  onboardingComplete?: boolean; // false/undefined opens personalization wizard
 }
 
 export interface ActiveTimer {
