@@ -191,7 +191,14 @@ npm run build
 npm run preview
 ```
 
-### Install as an App (PC & Mobile)
+### Install on Android (Direct `.apk` — No Play Store Needed!)
+Every push to `main` automatically builds a free, installable **`LifeUpGrade.apk`** via GitHub Actions using Capacitor (with native Android notification alarms & GPS permissions):
+1. Go to the [**Releases → Latest**](https://github.com/ShreyanshPanday/LifeUpGrade/releases/latest) page (or the **Actions** tab → **Build Android APK** → **LifeUpGrade-APK** artifact).
+2. Download **`LifeUpGrade.apk`** on your Android phone.
+3. Tap the downloaded file and allow **"Install unknown apps"** if prompted.
+4. Install and launch **LifeUpGrade**!
+
+### Install as an App (PC & Mobile PWA)
 - **Desktop (Chrome / Edge):** Click the **Install** icon in the address bar (or menu → *Install LifeUpGrade*).
 - **Android (Chrome):** Tap **⋮ → Add to Home screen / Install app**.
 - **iOS (Safari):** Tap **Share → Add to Home Screen**.

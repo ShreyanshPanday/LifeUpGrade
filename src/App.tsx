@@ -58,9 +58,11 @@ import { SettingsView } from './components/views/SettingsView';
 import { useGeofence } from './hooks/useGeofence';
 import { useReminders } from './hooks/useReminders';
 import {
+  checkNotificationPermissionAsync,
   getNotificationPermission,
   requestSystemNotificationPermission,
   showSystemNotification,
+  syncNativeTimeReminders,
   type SystemNotificationPermission,
 } from './utils/notifications';
 
@@ -115,6 +117,16 @@ export default function App() {
     saveState(state);
   }, [state]);
 
+  // Sync native Android notification permissions & exact alarms
+  useEffect(() => {
+    checkNotificationPermissionAsync().then((perm) => setNotifPerm(perm));
+  }, []);
+
+  useEffect(() => {
+    const mutedToday = !!state.offDays?.[toDateKey()]?.muteNotifications;
+    syncNativeTimeReminders(state.reminders, mutedToday);
+  }, [state.reminders, state.offDays]);
+
   // Reset scroll position when switching views
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -162,7 +174,7 @@ export default function App() {
         requireInteraction: true,
       }).then((res) => {
         setLastNotifDetail(res.detail);
-        if (res.status === 'sw' || res.status === 'window') {
+        if (res.status === 'native' || res.status === 'sw' || res.status === 'window') {
           setNotifPerm('granted');
         }
       });
