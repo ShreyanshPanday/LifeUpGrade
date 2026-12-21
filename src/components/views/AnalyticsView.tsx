@@ -267,6 +267,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ state, onAddTimeLo
               />
             ))}
             <span>More</span>
+            <span className="ml-2 inline-flex items-center gap-1">
+              <span className="w-3 h-3 rounded-sm" style={{ backgroundColor: '#38bdf8', opacity: 0.72 }} />
+              Rest Day
+            </span>
           </div>
         </div>
 
@@ -275,14 +279,23 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ state, onAddTimeLo
             {heatmap.map((d) => (
               <div
                 key={d.date}
-                title={`${d.date} · ${d.habitsDone} habits · ${formatDuration(d.minutes)}${
+                title={`${d.date}${d.isOffDay ? ` · Rest/Off Day (${d.offDayReason})` : ''} · ${d.habitsDone} habits · ${formatDuration(d.minutes)}${
                   d.mood ? ` · Mood ${d.mood}/5` : ''
                 }`}
                 className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-[4px] transition-transform hover:scale-125"
                 style={{
-                  backgroundColor: d.level === 0 ? 'var(--surface-2)' : 'var(--pos)',
-                  opacity:
-                    d.level === 0 ? 1 : d.level === 1 ? 0.3 : d.level === 2 ? 0.52 : d.level === 3 ? 0.78 : 1,
+                  backgroundColor: d.isOffDay ? '#38bdf8' : d.level === 0 ? 'var(--surface-2)' : 'var(--pos)',
+                  opacity: d.isOffDay
+                    ? 0.72
+                    : d.level === 0
+                    ? 1
+                    : d.level === 1
+                    ? 0.3
+                    : d.level === 2
+                    ? 0.52
+                    : d.level === 3
+                    ? 0.78
+                    : 1,
                 }}
               />
             ))}

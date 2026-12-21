@@ -48,6 +48,7 @@ Small, forgiving daily improvements compound quietly into massive long-term grow
 - **Tiered / Partial Credit:** log **`Mini`** (2-min rule partial credit), **`Done`**, **`Elite`** (above and beyond), or **`Grace`** (protected rest/sick day from your monthly grace budget).
 - **Numeric Progress Counters:** optional units & targets (e.g., `ml`, `pages`, `min`) with inline `−` / `+` buttons that auto-map to `Mini` / `Done` / `Elite`.
 - **Low-Energy / Survival Mode:** one-tap toggle in the header and Habits view collapses your routine to your core non-negotiable anchor habits.
+- **Rest / Off Day Mode:** mark today (or any upcoming date) as an Off Day for a wedding, festival, travel, sickness, or tough day — freezes all streaks & Habit Strength automatically, lets you still log anything optional as a bonus, and includes a toggle to **mute reminder notifications** for the entire day.
 - **Guided Routine Flow Player:** launch an auto-advancing step-by-step countdown timer for **Morning**, **Afternoon**, or **Evening** routines with `+1m`, Pause, Skip, completion chimes, and a circular progress ring.
 - **Identity Votes:** link habits to identity statements (*"I am a lifelong learner & reader"*) and track votes cast every day.
 

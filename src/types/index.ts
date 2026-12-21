@@ -242,6 +242,24 @@ export interface ActiveTimer {
   elapsedMs: number;
 }
 
+export type OffDayReason =
+  | 'rest'
+  | 'wedding'
+  | 'family'
+  | 'sick'
+  | 'travel'
+  | 'emergency'
+  | 'festival'
+  | 'other';
+
+export interface OffDayEntry {
+  date: string; // YYYY-MM-DD
+  reason: OffDayReason;
+  note?: string;
+  muteNotifications: boolean;
+  createdAt: string;
+}
+
 export interface AppState {
   version: number;
   profile: UserProfile;
@@ -259,6 +277,7 @@ export interface AppState {
   wrapUps: Record<string, DayWrapUp>;
   dailyNotes: Record<string, string>;
   timelineBlocks: TimelineBlock[];
+  offDays: Record<string, OffDayEntry>;
   tiles: TileLayoutItem[];
   activeTimer: ActiveTimer;
 }

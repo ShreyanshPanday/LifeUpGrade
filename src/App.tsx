@@ -3,7 +3,9 @@ import {
   BarChart3,
   BatteryLow,
   Bell,
+  BellOff,
   CalendarClock,
+  CalendarOff,
   CheckSquare,
   Flame,
   LayoutGrid,
@@ -23,6 +25,7 @@ import type {
   Habit,
   HabitTier,
   IdentityGoal,
+  OffDayEntry,
   SavedPlace,
   ScorecardRating,
   SmartReminder,
@@ -42,6 +45,7 @@ import { formatStopwatch, toDateKey, uid } from './utils/date';
 import { TileGrid } from './components/TileGrid';
 import { TileGalleryModal } from './components/TileGalleryModal';
 import { ThemePickerModal } from './components/ThemePickerModal';
+import { OffDayModal, OFF_DAY_REASONS } from './components/OffDayModal';
 import { DashboardTileContent } from './components/tiles/DashboardTiles';
 import { HabitsView } from './components/views/HabitsView';
 import { TimelineView } from './components/views/TimelineView';
@@ -84,6 +88,7 @@ export default function App() {
   const [editTiles, setEditTiles] = useState(false);
   const [showTileGallery, setShowTileGallery] = useState(false);
   const [showThemePicker, setShowThemePicker] = useState(false);
+  const [showOffDayModal, setShowOffDayModal] = useState(false);
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [lastCoords, setLastCoords] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
@@ -777,6 +782,45 @@ export default function App() {
     setState((prev) => ({ ...prev, tiles }));
   };
 
+  const saveOffDay = (entry: OffDayEntry) => {
+    setState((prev) => ({
+      ...prev,
+      offDays: { ...(prev.offDays ?? {}), [entry.date]: entry },
+    }));
+    const meta = OFF_DAY_REASONS.find((r) => r.id === entry.reason);
+    notify(
+      `${meta?.emoji ?? '🌿'} Rest / Off Day saved`,
+      `${entry.date} · Streaks paused${entry.muteNotifications ? ' & notifications muted' : ''}.`,
+      'info'
+    );
+  };
+
+  const removeOffDay = (dateKey: string) => {
+    setState((prev) => {
+      const next = { ...(prev.offDays ?? {}) };
+      delete next[dateKey];
+      return { ...prev, offDays: next };
+    });
+    notify('Back to normal routine', `Removed Rest Day for ${dateKey}.`, 'info');
+  };
+
+  const toggleOffDayMuteToday = () => {
+    const todayKey = toDateKey();
+    setState((prev) => {
+      const cur = prev.offDays?.[todayKey];
+      if (!cur) return prev;
+      return {
+        ...prev,
+        offDays: {
+          ...prev.offDays,
+          [todayKey]: { ...cur, muteNotifications: !cur.muteNotifications },
+        },
+      };
+    });
+  };
+
+  const todayOffDay = state.offDays?.[toDateKey()];
+
   const greeting = (() => {
     const h = new Date().getHours();
     if (h < 12) return 'Good morning';
@@ -914,6 +958,20 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => setShowOffDayModal(true)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                todayOffDay
+                  ? 'bg-sky-500/20 text-sky-400 border-sky-400/40'
+                  : 'bg-surface border-border text-muted hover:text-text hover:border-accent'
+              }`}
+              title="Take a Rest / Off Day (wedding, sick, travel, recharge)"
+            >
+              <CalendarOff className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">{todayOffDay ? 'Rest Day ON' : 'Rest Day'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={toggleSurvivalMode}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
                 state.profile.survivalMode
@@ -940,6 +998,51 @@ export default function App() {
 
         {/* Active View */}
         <main className="flex-1 p-4 md:p-6 max-w-[1440px] w-full mx-auto pb-24 md:pb-10">
+          {todayOffDay && (
+            <div className="mb-4 px-4 py-3 rounded-2xl bg-sky-500/12 border border-sky-400/35 flex flex-wrap items-center justify-between gap-3 text-xs animate-in">
+              <div className="min-w-0">
+                <div className="font-bold text-text flex items-center gap-1.5">
+                  <span>{OFF_DAY_REASONS.find((r) => r.id === todayOffDay.reason)?.emoji ?? '🌿'}</span>
+                  <span>
+                    Off / Rest Day — {OFF_DAY_REASONS.find((r) => r.id === todayOffDay.reason)?.label ?? 'Rest'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-muted mt-0.5">
+                  {todayOffDay.note ? `${todayOffDay.note} · ` : ''}
+                  Streaks &amp; Habit Strength are safely protected today. Do only what you feel like doing.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={toggleOffDayMuteToday}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold ${
+                    todayOffDay.muteNotifications
+                      ? 'bg-sky-500/20 text-sky-400 border-sky-400/40'
+                      : 'bg-surface border-border text-muted'
+                  }`}
+                >
+                  {todayOffDay.muteNotifications ? (
+                    <>
+                      <BellOff className="w-3.5 h-3.5" /> Alerts Muted
+                    </>
+                  ) : (
+                    <>
+                      <Bell className="w-3.5 h-3.5" /> Alerts On
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeOffDay(toDateKey())}
+                  className="px-2.5 py-1.5 rounded-xl bg-surface border border-border text-[11px] font-semibold text-text hover:border-accent"
+                >
+                  End Rest Day
+                </button>
+              </div>
+            </div>
+          )}
+
           {view === 'dashboard' && (
             <div className="space-y-4">
               {editTiles && (
@@ -1149,6 +1252,13 @@ export default function App() {
         theme={state.theme}
         onSelect={(id) => setState((prev) => ({ ...prev, theme: id }))}
         onClose={() => setShowThemePicker(false)}
+      />
+      <OffDayModal
+        open={showOffDayModal}
+        offDays={state.offDays ?? {}}
+        onClose={() => setShowOffDayModal(false)}
+        onSaveOffDay={saveOffDay}
+        onRemoveOffDay={removeOffDay}
       />
 
       {/* Toast Stack */}

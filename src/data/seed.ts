@@ -593,6 +593,7 @@ export function createSeedState(): AppState {
         linkedHabitId: 'hab_read',
       },
     ],
+    offDays: {},
     tiles: DEFAULT_TILES,
     activeTimer: {
       running: false,

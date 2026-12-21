@@ -80,6 +80,7 @@ export const HabitsView: React.FC<HabitsViewProps> = ({
   const graceUsed = countGraceDaysThisMonth(state);
   const graceBudget = state.profile.monthlyGraceBudget ?? 3;
   const survival = !!state.profile.survivalMode;
+  const todayOff = state.offDays?.[today];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -188,6 +189,12 @@ export const HabitsView: React.FC<HabitsViewProps> = ({
           </span>
         </div>
       </div>
+
+      {todayOff && (
+        <div className="px-4 py-3 rounded-2xl bg-sky-500/12 border border-sky-400/35 text-xs text-text">
+          <strong>Rest / Off Day today</strong> — All streaks &amp; Habit Strength % are safely frozen. Nothing is required; anything you check off today counts as a joyful bonus!
+        </div>
+      )}
 
       {survival && (
         <div className="px-4 py-3 rounded-2xl bg-accent-soft border border-accent/30 text-xs text-text flex items-center justify-between gap-2">
@@ -415,7 +422,7 @@ export const HabitsView: React.FC<HabitsViewProps> = ({
         {visible.map((h) => {
           const tierToday: HabitTier = h.tierHistory?.[today] ?? (h.history[today] ? 'done' : 'none');
           const done = tierToday !== 'none' && h.history[today] !== false;
-          const strength = computeHabitStrength(h);
+          const strength = computeHabitStrength(h, 30, state.offDays);
           const wkCount = countWeeklyCompletions(h);
           const wkTarget = h.targetPerWeek ?? 7;
           const cat = state.categories.find((c) => c.id === h.categoryId);

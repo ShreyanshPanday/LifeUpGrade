@@ -32,8 +32,10 @@ export function useReminders({ state, onTrigger }: UseRemindersOptions) {
   useEffect(() => {
     const tick = () => {
       const now = new Date();
+      const todayKey = toDateKey(now);
+      if (state.offDays?.[todayKey]?.muteNotifications) return; // muted on Rest / Off Day
       const nowMins = now.getHours() * 60 + now.getMinutes();
-      const minuteKey = `${toDateKey(now)}_${now.getHours()}:${now.getMinutes()}`;
+      const minuteKey = `${todayKey}_${now.getHours()}:${now.getMinutes()}`;
       const activePlaceId = state.isOutOfHouse ? null : state.currentPlaceId;
 
       for (const r of state.reminders) {
@@ -63,7 +65,7 @@ export function useReminders({ state, onTrigger }: UseRemindersOptions) {
 
     const id = setInterval(tick, 20000);
     return () => clearInterval(id);
-  }, [state.reminders, state.currentPlaceId, state.isOutOfHouse, state.places, onTrigger]);
+  }, [state.reminders, state.currentPlaceId, state.isOutOfHouse, state.places, state.offDays, onTrigger]);
 
   // Location transitions trigger 'location' & 'both' reminders immediately
   useEffect(() => {
@@ -73,6 +75,7 @@ export function useReminders({ state, onTrigger }: UseRemindersOptions) {
     prevPlaceRef.current = activePlaceId;
 
     const now = new Date();
+    if (state.offDays?.[toDateKey(now)]?.muteNotifications) return; // muted on Rest / Off Day
     const nowMins = now.getHours() * 60 + now.getMinutes();
 
     for (const r of state.reminders) {
@@ -102,5 +105,5 @@ export function useReminders({ state, onTrigger }: UseRemindersOptions) {
         }
       }
     }
-  }, [state.currentPlaceId, state.isOutOfHouse, state.reminders, state.places, onTrigger]);
+  }, [state.currentPlaceId, state.isOutOfHouse, state.reminders, state.places, state.offDays, onTrigger]);
 }

@@ -21,6 +21,7 @@ function migrateState(raw: AppState): AppState {
       coreHabit: h.coreHabit ?? false,
     })),
     timelineBlocks: Array.isArray(raw.timelineBlocks) ? raw.timelineBlocks : [],
+    offDays: raw.offDays && typeof raw.offDays === 'object' ? raw.offDays : {},
   };
 }
 

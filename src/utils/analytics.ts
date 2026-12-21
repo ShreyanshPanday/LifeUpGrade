@@ -8,13 +8,16 @@ import { addDays, toDateKey } from './date';
  * - `grace` days freeze the score completely.
  * - `mini` gives 65% partial credit, `done` gives 100%, `elite` gives 115% boost.
  */
-export function computeHabitStrength(habit: Habit, days = 30): number {
+export function computeHabitStrength(habit: Habit, days = 30, offDays?: Record<string, unknown>): number {
   const today = toDateKey();
   const alpha = 0.14; // smoothing factor
   let score = 0;
 
   for (let i = days - 1; i >= 0; i--) {
     const dk = addDays(today, -i);
+    if (offDays && offDays[dk]) {
+      continue; // global Rest / Off Day — zero penalty, strength frozen!
+    }
     const tier: HabitTier | undefined = habit.tierHistory?.[dk];
     if (tier === 'grace') {
       continue; // protected grace day — preserves strength!
@@ -65,6 +68,8 @@ export interface HeatmapDay {
   minutes: number;
   scoreRatio: number;
   mood?: number;
+  isOffDay?: boolean;
+  offDayReason?: string;
 }
 
 export function computeActivityHeatmap(state: AppState, days = 112): HeatmapDay[] {
@@ -78,6 +83,7 @@ export function computeActivityHeatmap(state: AppState, days = 112): HeatmapDay[
   const out: HeatmapDay[] = [];
   for (let i = days - 1; i >= 0; i--) {
     const dk = addDays(today, -i);
+    const offEntry = state.offDays?.[dk];
     const score = computeDailyAtomicScore(state, dk);
     const minutes = logsByDate[dk] || 0;
     const habitPct = score.completedHabits / activeBuildCount;
@@ -96,6 +102,8 @@ export function computeActivityHeatmap(state: AppState, days = 112): HeatmapDay[
       minutes,
       scoreRatio: score.ratio,
       mood: state.wrapUps[dk]?.mood,
+      isOffDay: !!offEntry,
+      offDayReason: offEntry?.reason,
     });
   }
   return out;
