@@ -27,13 +27,16 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK components
+      - name: Configure preinstalled Android SDK
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-37" "build-tools;37.0.0" || sdkmanager "platform-tools" "platforms;android-37" || true
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMGR="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
+          "$SDKMGR" "platform-tools" "platforms;android-37" "build-tools;37.0.0" || "$SDKMGR" "platform-tools" "platforms;android-37" || true
+          echo "Installed Android platforms:"
+          ls -la "$SDK_DIR/platforms" || true
 
       - name: Install npm dependencies
         run: npm ci
@@ -73,7 +76,7 @@ jobs:
             ### How to Install on Android
             1. Download **`LifeUpGrade.apk`** below on your Android phone.
             2. Open the downloaded file.
-            3. If prompted, allow **"Install unknown apps"** for your browser / Files app.
+            3. If prompted, allow **"Install unknown apps"** for your browser / Files app (you can turn it back off afterward).
             4. Tap **Install** and open **LifeUpGrade**!
           files: LifeUpGrade.apk
           prerelease: false
