@@ -16,6 +16,10 @@ Works seamlessly on **PC and mobile** as an installable Progressive Web App (PWA
 ![Offline First](https://img.shields.io/badge/Offline--First-PWA-4d7c68?style=flat-square)
 ![Privacy](https://img.shields.io/badge/Data-100%25_Local-2f855a?style=flat-square)
 
+<br />
+
+[![Download Android APK](https://img.shields.io/badge/Download-Android_APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ShreyanshPanday/LifeUpGrade/releases/download/latest/LifeUpGrade.apk)
+
 </div>
 
 ---
@@ -193,10 +197,10 @@ npm run preview
 
 ### Install on Android (Direct `.apk` — No Play Store Needed!)
 Every push to `main` automatically builds a free, installable **`LifeUpGrade.apk`** via GitHub Actions using Capacitor (with native Android notification alarms & GPS permissions):
-1. Go to the [**Releases → Latest**](https://github.com/ShreyanshPanday/LifeUpGrade/releases/latest) page (or the **Actions** tab → **Build Android APK** → **LifeUpGrade-APK** artifact).
-2. Download **`LifeUpGrade.apk`** on your Android phone.
-3. Tap the downloaded file and allow **"Install unknown apps"** if prompted.
-4. Install and launch **LifeUpGrade**!
+1. Tap [**Download `LifeUpGrade.apk`**](https://github.com/ShreyanshPanday/LifeUpGrade/releases/download/latest/LifeUpGrade.apk) (or visit [**Releases → Latest**](https://github.com/ShreyanshPanday/LifeUpGrade/releases/latest)).
+2. Open the downloaded file on your Android phone.
+3. If prompted, allow **"Install unknown apps"** for your browser / Files app (you can turn it right back off afterward).
+4. Tap **Install** and launch **LifeUpGrade**!
 
 ### Install as an App (PC & Mobile PWA)
 - **Desktop (Chrome / Edge):** Click the **Install** icon in the address bar (or menu → *Install LifeUpGrade*).
@@ -214,7 +218,8 @@ Every push to `main` automatically builds a free, installable **`LifeUpGrade.apk
 ---
 
 ## Roadmap Ideas
-- [ ] Optional Capacitor wrapper for native Android / iOS builds (true background GPS & native alarms)
+- [x] Capacitor Android wrapper with native notification alarms & GPS permissions
+- [ ] Optional Capacitor iOS build (requires macOS / Xcode)
 - [ ] Optional end-to-end encrypted multi-device sync
 - [ ] Home screen widgets for mobile
 - [ ] Drag-and-drop block rescheduling on the Visual Daily Timeline
