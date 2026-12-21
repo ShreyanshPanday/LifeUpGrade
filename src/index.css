@@ -1,0 +1,101 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    height: 100%;
+  }
+
+  body {
+    background-color: var(--bg);
+    background-image: var(--bg-pattern);
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.28s ease, color 0.22s ease;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+  }
+}
+
+.tile-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-tile);
+  box-shadow: var(--shadow-tile);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.25s ease;
+}
+
+.tile-card:hover {
+  box-shadow: var(--shadow-tile-hover);
+}
+
+.tile-dragging {
+  z-index: 50 !important;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.22) !important;
+  border-color: var(--accent) !important;
+  opacity: 0.96;
+  cursor: grabbing !important;
+  transition: none !important;
+}
+
+.tile-resizing {
+  z-index: 45 !important;
+  border-color: var(--accent) !important;
+  transition: none !important;
+}
+
+.tile-grid-edit-bg {
+  background-image:
+    linear-gradient(to right, rgba(128, 128, 128, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(128, 128, 128, 0.12) 1px, transparent 1px);
+  background-size: var(--grid-cell-w, 25%) var(--grid-cell-h, 110px);
+  border-radius: 20px;
+}
+
+.custom-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+.custom-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+.glass-bar {
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: var(--border);
+}
+
+.no-select {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@keyframes slideUpFade {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+.animate-in {
+  animation: slideUpFade 0.24s ease-out both;
+}
+
+input[type="range"] {
+  accent-color: var(--accent);
+}

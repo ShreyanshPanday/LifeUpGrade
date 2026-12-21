@@ -1,0 +1,30 @@
+{
+  "name": "LifeUpGrade — 1% Better Every Day",
+  "short_name": "LifeUpGrade",
+  "description": "Offline-first Atomic Habits life operating system: habit scorecard, 1% compound tracker, auto-detect location, smart reminders, AI day wrap-up, and multi-horizon time analytics.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#5f8575",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
