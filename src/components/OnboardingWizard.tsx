@@ -78,8 +78,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   onClose,
 }) => {
   const [step, setStep] = useState(0);
-  const [name, setName] = useState(initialProfile?.name && initialProfile.name !== 'Friend' ? initialProfile.name : '');
-  const [lifestyle, setLifestyle] = useState<UserProfile['lifestyle']>(initialProfile?.lifestyle ?? 'student');
+  const [name, setName] = useState('');
+  const [lifestyle, setLifestyle] = useState<UserProfile['lifestyle'] | null>(null);
   const [wakeTime, setWakeTime] = useState(initialProfile?.wakeTime ?? '07:00');
   const [sleepTime, setSleepTime] = useState(initialProfile?.sleepTime ?? '23:00');
   const [dailyGoalHours, setDailyGoalHours] = useState(
@@ -87,7 +87,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   );
 
   // Good habits
-  const [selectedGood, setSelectedGood] = useState<string[]>(['Drink water on waking']);
+  const [selectedGood, setSelectedGood] = useState<string[]>([]);
   const [customGoodInput, setCustomGoodInput] = useState('');
   const [customGoods, setCustomGoods] = useState<string[]>([]);
 
@@ -95,24 +95,26 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const [selectedBad, setSelectedBad] = useState<string[]>([]);
   const [customBadInput, setCustomBadInput] = useState('');
   const [customBads, setCustomBads] = useState<string[]>([]);
+  const [noBadHabits, setNoBadHabits] = useState(false);
 
   // Identities & Places
   const [identityInput, setIdentityInput] = useState('');
   const [identities, setIdentities] = useState<string[]>([]);
-  const [placeNames, setPlaceNames] = useState<string[]>(['Home']);
+  const [placeNames, setPlaceNames] = useState<string[]>([]);
   const [customPlaceInput, setCustomPlaceInput] = useState('');
 
   // Dashboard Modules
   const [enabledTiles, setEnabledTiles] = useState<TileType[]>(
     DEFAULT_TILES.filter((t) => t.visible).map((t) => t.id)
   );
+  const [error, setError] = useState<string | null>(null);
 
   // Reset wizard cleanly every time it opens (e.g., after Wipe & Start Fresh)
   useEffect(() => {
     if (!open) return;
     setStep(0);
-    setName(initialProfile?.name && initialProfile.name !== 'Friend' ? initialProfile.name : '');
-    setLifestyle(initialProfile?.lifestyle ?? 'custom');
+    setName('');
+    setLifestyle(null);
     setWakeTime(initialProfile?.wakeTime ?? '07:00');
     setSleepTime(initialProfile?.sleepTime ?? '23:00');
     setDailyGoalHours(Math.max(1, Math.round((initialProfile?.dailyGoalMinutes ?? 240) / 60)));
@@ -122,14 +124,54 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     setSelectedBad([]);
     setCustomBadInput('');
     setCustomBads([]);
+    setNoBadHabits(false);
     setIdentityInput('');
     setIdentities([]);
-    setPlaceNames(['Home']);
+    setPlaceNames([]);
     setCustomPlaceInput('');
     setEnabledTiles(DEFAULT_TILES.filter((t) => t.visible).map((t) => t.id));
+    setError(null);
   }, [open]);
 
   if (!open) return null;
+
+  const validateStep = (s: number): string | null => {
+    if (s === 0) {
+      if (!name.trim()) return 'Please enter your name to continue.';
+      if (!lifestyle) return 'Please choose your lifestyle to continue.';
+      if (!wakeTime || !sleepTime) return 'Please set both your wake time and sleep time.';
+    } else if (s === 1) {
+      if (selectedGood.length + customGoods.length === 0) {
+        return 'Please pick or add at least 1 good habit you want to build.';
+      }
+    } else if (s === 2) {
+      if (selectedBad.length + customBads.length === 0 && !noBadHabits) {
+        return 'Please pick/add a bad habit to break, or select “None right now” below.';
+      }
+    } else if (s === 3) {
+      if (identities.length === 0) {
+        return 'Please add at least 1 identity goal (e.g., “I am a consistent reader”).';
+      }
+      if (placeNames.length === 0) {
+        return 'Please select or add at least 1 place you visit regularly (e.g., Home).';
+      }
+    } else if (s === 4) {
+      if (enabledTiles.length === 0) {
+        return 'Please keep at least 1 dashboard tile selected.';
+      }
+    }
+    return null;
+  };
+
+  const handleNext = () => {
+    const err = validateStep(step);
+    if (err) {
+      setError(err);
+      return;
+    }
+    setError(null);
+    setStep((s) => s + 1);
+  };
 
   const toggleArr = (list: string[], item: string, setter: (v: string[]) => void) => {
     setter(list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
@@ -145,6 +187,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const addCustomBad = () => {
     const val = customBadInput.trim();
     if (!val) return;
+    setNoBadHabits(false);
+    setError(null);
     if (!customBads.includes(val)) setCustomBads([...customBads, val]);
     setCustomBadInput('');
   };
@@ -168,8 +212,18 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   };
 
   const finish = () => {
+    // Re-validate every step so nothing can ever slip through empty
+    for (let i = 0; i < STEPS.length; i++) {
+      const err = validateStep(i);
+      if (err) {
+        setStep(i);
+        setError(err);
+        return;
+      }
+    }
+    const chosenLifestyle: UserProfile['lifestyle'] = lifestyle ?? 'custom';
     const today = toDateKey();
-    const suggestions = SUGGESTED_GOOD[lifestyle];
+    const suggestions = SUGGESTED_GOOD[chosenLifestyle];
     const habits: Habit[] = [];
 
     for (const title of [...selectedGood, ...customGoods]) {
@@ -263,8 +317,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       version: 1,
       theme: 'soft',
       profile: {
-        name: name.trim() || 'Friend',
-        lifestyle,
+        name: name.trim(),
+        lifestyle: chosenLifestyle,
         wakeTime,
         sleepTime,
         dailyGoalMinutes: dailyGoalHours * 60,
@@ -279,7 +333,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         onboardingComplete: true,
       },
       categories: [
-        { id: 'career', name: lifestyle === 'student' ? 'Study & Classes' : 'Career & Work', color: '#4d7c68', icon: 'Briefcase' },
+        { id: 'career', name: chosenLifestyle === 'student' ? 'Study & Classes' : 'Career & Work', color: '#4d7c68', icon: 'Briefcase' },
         { id: 'health', name: 'Health & Fitness', color: '#2f855a', icon: 'HeartPulse' },
         { id: 'mind', name: 'Mind & Learning', color: '#6366f1', icon: 'BookOpen' },
         { id: 'social', name: 'Family & Friends', color: '#d97706', icon: 'Users' },
@@ -316,7 +370,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const STEPS = ['About You', 'Good Habits', 'Bad Habits', 'Goals & Places', 'Dashboard'];
 
   return createPortal(
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-5 bg-black/65">
       <div className="tile-card w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-5 pt-5 pb-3 border-b border-border flex items-start justify-between gap-2 shrink-0">
@@ -431,7 +485,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 Pick a few positive habits you want to <strong>build (+)</strong> or add your own. Start small — even 1 or 2 is great!
               </p>
               <div className="space-y-2">
-                {SUGGESTED_GOOD[lifestyle].map((s) => {
+                {SUGGESTED_GOOD[lifestyle ?? 'custom'].map((s) => {
                   const active = selectedGood.includes(s.title);
                   return (
                     <button
@@ -489,7 +543,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
           {step === 2 && (
             <>
               <p className="text-xs text-muted">
-                Any bad habits you want to <strong>reduce or break (−)</strong>? (Optional — you can skip or add later.)
+                Any bad habits you want to <strong>reduce or break (−)</strong>? Pick at least one, add your own, or explicitly mark “None right now”.
               </p>
               <div className="space-y-2">
                 {SUGGESTED_BAD.map((s) => {
@@ -498,7 +552,11 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                     <button
                       key={s.title}
                       type="button"
-                      onClick={() => toggleArr(selectedBad, s.title, setSelectedBad)}
+                      onClick={() => {
+                        setNoBadHabits(false);
+                        setError(null);
+                        toggleArr(selectedBad, s.title, setSelectedBad);
+                      }}
                       className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between gap-2 ${
                         active ? 'border-neg bg-neg-soft/50' : 'border-border bg-surface-2/50'
                       }`}
@@ -544,6 +602,23 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   ))}
                 </div>
               )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setNoBadHabits((prev) => !prev);
+                  setSelectedBad([]);
+                  setCustomBads([]);
+                  setError(null);
+                }}
+                className={`w-full p-2.5 rounded-xl border text-xs font-semibold transition-all ${
+                  noBadHabits
+                    ? 'border-accent bg-accent-soft text-accent'
+                    : 'border-border bg-surface-2/40 text-muted hover:text-text'
+                }`}
+              >
+                {noBadHabits ? '✓ None right now — I want to focus on good habits first' : 'None right now (I don’t have any to break yet)'}
+              </button>
             </>
           )}
 
@@ -652,6 +727,13 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
           )}
         </div>
 
+        {/* Validation Error */}
+        {error && (
+          <div className="mx-5 mb-2 px-3.5 py-2 rounded-xl bg-neg-soft border border-neg/30 text-neg text-xs font-semibold shrink-0">
+            {error}
+          </div>
+        )}
+
         {/* Footer */}
         <div className="px-5 py-3.5 border-t border-border bg-surface-2/40 flex flex-wrap items-center justify-between gap-2 shrink-0">
           {step === 0 ? (
@@ -665,7 +747,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
           ) : (
             <button
               type="button"
-              onClick={() => setStep((s) => s - 1)}
+              onClick={() => {
+                setError(null);
+                setStep((s) => s - 1);
+              }}
               className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-surface border border-border text-xs font-semibold text-text"
             >
               <ArrowLeft className="w-3.5 h-3.5" /> Back
@@ -675,7 +760,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
           {step < STEPS.length - 1 ? (
             <button
               type="button"
-              onClick={() => setStep((s) => s + 1)}
+              onClick={handleNext}
               className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-accent text-[var(--accent-text)] text-xs font-bold"
             >
               Next <ArrowRight className="w-3.5 h-3.5" />

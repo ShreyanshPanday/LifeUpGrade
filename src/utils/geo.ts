@@ -13,6 +13,10 @@ export function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: n
   return EARTH_RADIUS_M * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+export function hasValidCoords(place: Pick<SavedPlace, 'lat' | 'lng'>): boolean {
+  return Number.isFinite(place.lat) && Number.isFinite(place.lng) && !(place.lat === 0 && place.lng === 0);
+}
+
 export function findMatchingPlace(
   lat: number,
   lng: number,
@@ -21,6 +25,7 @@ export function findMatchingPlace(
 ): { place: SavedPlace; distance: number } | null {
   let best: { place: SavedPlace; distance: number } | null = null;
   for (const place of places) {
+    if (!hasValidCoords(place)) continue; // skip places that don't have real GPS set yet
     const d = distanceMeters(lat, lng, place.lat, place.lng);
     const radius = overrideRadius ?? place.radiusMeters;
     if (d <= radius) {

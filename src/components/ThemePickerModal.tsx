@@ -19,7 +19,7 @@ export const ThemePickerModal: React.FC<ThemePickerModalProps> = ({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 animate-in"
       onClick={onClose}
     >
       <div

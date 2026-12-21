@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lifeupgrade-v3';
+const CACHE_NAME = 'lifeupgrade-v4';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/badge-96.png'];
 
 self.addEventListener('install', (event) => {

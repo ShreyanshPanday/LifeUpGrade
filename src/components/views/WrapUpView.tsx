@@ -7,6 +7,7 @@ import {
   Moon,
   Navigation,
   Sparkles,
+  Trash2,
   X,
   Calendar,
 } from 'lucide-react';
@@ -17,9 +18,11 @@ import { addDays, formatFriendlyDate, formatTime, toDateKey } from '../../utils/
 interface WrapUpViewProps {
   state: AppState;
   onSaveWrapUp: (wrap: DayWrapUp) => void;
+  onDeleteWrapUp: (dateKey: string) => void;
   onApplyProposed: (dateKey: string, changeId: string) => void;
   onDenyProposed: (dateKey: string, changeId: string) => void;
   onConfirmTrip: (tripId: string, purpose: string, categoryId: string) => void;
+  onDeleteTrip: (tripId: string) => void;
 }
 
 const MOOD_EMOJIS = ['😫', '😕', '😐', '🙂', '🤩'];
@@ -27,9 +30,11 @@ const MOOD_EMOJIS = ['😫', '😕', '😐', '🙂', '🤩'];
 export const WrapUpView: React.FC<WrapUpViewProps> = ({
   state,
   onSaveWrapUp,
+  onDeleteWrapUp,
   onApplyProposed,
   onDenyProposed,
   onConfirmTrip,
+  onDeleteTrip,
 }) => {
   const today = toDateKey();
   const [selectedDate, setSelectedDate] = useState(today);
@@ -369,6 +374,14 @@ export const WrapUpView: React.FC<WrapUpViewProps> = ({
                     {preset}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => onDeleteTrip(trip.id)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-neg-soft text-neg text-[11px] font-bold hover:opacity-85"
+                  title="Deny and remove this trip"
+                >
+                  <X className="w-3 h-3" /> Deny / Remove
+                </button>
               </div>
             </div>
           ))}
@@ -385,20 +398,32 @@ export const WrapUpView: React.FC<WrapUpViewProps> = ({
             {historyDates.map((dk) => {
               const w = state.wrapUps[dk];
               return (
-                <button
+                <div
                   key={dk}
-                  type="button"
-                  onClick={() => switchDate(dk)}
-                  className={`p-3.5 rounded-2xl border text-left transition-all ${
+                  className={`p-3.5 rounded-2xl border flex items-start justify-between gap-2 transition-all ${
                     dk === selectedDate ? 'border-accent bg-accent-soft/60' : 'border-border bg-surface-2/40 hover:border-accent/40'
                   }`}
                 >
-                  <div className="flex items-center justify-between text-xs font-bold text-text">
-                    <span>{formatFriendlyDate(dk)} ({dk})</span>
-                    <span>{MOOD_EMOJIS[w.mood - 1]}</span>
-                  </div>
-                  <p className="text-xs text-muted line-clamp-2 mt-1">{w.rawNote}</p>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => switchDate(dk)}
+                    className="flex-1 min-w-0 text-left"
+                  >
+                    <div className="flex items-center justify-between text-xs font-bold text-text">
+                      <span>{formatFriendlyDate(dk)} ({dk})</span>
+                      <span>{MOOD_EMOJIS[w.mood - 1]}</span>
+                    </div>
+                    <p className="text-xs text-muted line-clamp-2 mt-1">{w.rawNote}</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteWrapUp(dk)}
+                    className="p-1.5 rounded-lg text-muted hover:text-neg hover:bg-neg-soft shrink-0"
+                    title="Delete wrap-up entry"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               );
             })}
           </div>

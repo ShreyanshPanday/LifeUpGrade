@@ -12,6 +12,7 @@ interface TasksViewProps {
   onSetTaskScorecard: (taskId: string, rating: ScorecardRating) => void;
   onAddIdentity: (goal: IdentityGoal) => void;
   onVoteIdentity: (id: string, delta: number) => void;
+  onDeleteIdentity: (id: string) => void;
 }
 
 export const TasksView: React.FC<TasksViewProps> = ({
@@ -22,6 +23,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   onSetTaskScorecard,
   onAddIdentity,
   onVoteIdentity,
+  onDeleteIdentity,
 }) => {
   const today = toDateKey();
   const [title, setTitle] = useState('');
@@ -231,21 +233,41 @@ export const TasksView: React.FC<TasksViewProps> = ({
             const pct = Math.min(100, Math.round((idg.votes / Math.max(1, idg.targetVotes)) * 100));
             return (
               <div key={idg.id} className="p-3.5 rounded-2xl bg-surface-2/60 border border-border space-y-2">
-                <div className="text-sm font-bold text-text">{idg.statement}</div>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="text-sm font-bold text-text">{idg.statement}</div>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteIdentity(idg.id)}
+                    className="p-1 rounded-lg text-muted hover:text-neg hover:bg-neg-soft shrink-0"
+                    title="Remove identity goal"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <div className="h-2 rounded-full bg-surface overflow-hidden">
                   <div className="h-full bg-accent rounded-full transition-all" style={{ width: `${pct}%` }} />
                 </div>
-                <div className="flex items-center justify-between text-xs text-muted">
-                  <span>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                  <span className="whitespace-nowrap">
                     {idg.votes} / {idg.targetVotes} votes
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => onVoteIdentity(idg.id, 1)}
-                    className="px-2 py-0.5 rounded-lg bg-accent-soft text-accent font-bold hover:opacity-85"
-                  >
-                    +1 Vote
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onVoteIdentity(idg.id, -1)}
+                      className="px-2 py-0.5 rounded-lg bg-surface border border-border text-muted font-bold hover:text-neg"
+                      title="Undo 1 vote"
+                    >
+                      −1
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onVoteIdentity(idg.id, 1)}
+                      className="px-2 py-0.5 rounded-lg bg-accent-soft text-accent font-bold hover:opacity-85"
+                    >
+                      +1 Vote
+                    </button>
+                  </div>
                 </div>
               </div>
             );

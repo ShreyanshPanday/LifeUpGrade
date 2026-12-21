@@ -74,7 +74,7 @@ export const RoutinePlayerModal: React.FC<RoutinePlayerModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm animate-in"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/65"
       onClick={onClose}
     >
       <div

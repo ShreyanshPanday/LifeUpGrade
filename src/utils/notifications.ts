@@ -242,17 +242,18 @@ export async function syncNativeTimeReminders(
       .filter((r) => r.enabled && (r.mode === 'time' || r.mode === 'both') && r.time)
       .map((r, idx) => {
         const [hour, minute] = (r.time ?? '09:00').split(':').map(Number);
-        const schedule: Record<string, unknown> =
-          r.repeat === 'once' && r.date
-            ? {
-                at: new Date(`${r.date}T${r.time}:00`),
-                allowWhileIdle: true,
-              }
-            : {
-                on: { hour: hour || 9, minute: minute || 0 },
-                repeats: true,
-                allowWhileIdle: true,
-              };
+        let schedule: Record<string, unknown>;
+        if (r.repeat === 'once' && r.date) {
+          const dt = new Date(`${r.date}T${r.time}:00`);
+          if (isNaN(dt.getTime()) || dt.getTime() <= Date.now()) return null;
+          schedule = { at: dt, allowWhileIdle: false };
+        } else {
+          schedule = {
+            on: { hour: Number.isFinite(hour) ? hour : 9, minute: Number.isFinite(minute) ? minute : 0 },
+            repeats: true,
+            allowWhileIdle: false,
+          };
+        }
         return {
           id: 1000 + idx,
           title: `🔔 ${r.title}`,
@@ -262,7 +263,8 @@ export async function syncNativeTimeReminders(
           iconColor: '#4d7c68',
           extra: { reminderId: r.id },
         };
-      });
+      })
+      .filter(Boolean);
 
     if (toSchedule.length > 0) {
       await LocalNotifications.schedule({ notifications: toSchedule as never });

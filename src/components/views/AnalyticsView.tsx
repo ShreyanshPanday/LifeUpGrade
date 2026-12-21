@@ -1,13 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { Activity, BarChart3, Calendar, Plus, TrendingUp } from 'lucide-react';
+import { Activity, BarChart3, Calendar, Plus, Trash2, TrendingUp } from 'lucide-react';
 import type { AppState, ScorecardRating, TimeHorizon, TimeLog } from '../../types';
 import { aggregateByHorizon, computeActivityHeatmap, computeMoodCorrelations } from '../../utils/analytics';
 import { formatDuration, toDateKey, uid } from '../../utils/date';
-import { ScorecardSelector } from '../ScorecardBadge';
+import { ScorecardBadge, ScorecardSelector } from '../ScorecardBadge';
 
 interface AnalyticsViewProps {
   state: AppState;
   onAddTimeLog: (log: TimeLog) => void;
+  onDeleteTimeLog: (id: string) => void;
 }
 
 const HORIZONS: { id: TimeHorizon; label: string }[] = [
@@ -19,7 +20,7 @@ const HORIZONS: { id: TimeHorizon; label: string }[] = [
   { id: 'decade', label: 'Decade' },
 ];
 
-export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ state, onAddTimeLog }) => {
+export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ state, onAddTimeLog, onDeleteTimeLog }) => {
   const [horizon, setHorizon] = useState<TimeHorizon>('weekly');
   const [label, setLabel] = useState('');
   const [minutes, setMinutes] = useState(45);
@@ -400,6 +401,44 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ state, onAddTimeLo
             </div>
           )}
         </div>
+      </div>
+
+      {/* Recent Time Logs with Remove button */}
+      <div className="tile-card p-5 space-y-3">
+        <h2 className="text-sm font-bold text-text">Recent Time Logs ({state.timeLogs.length})</h2>
+        {state.timeLogs.length === 0 ? (
+          <p className="text-xs text-muted">No time logs yet. Use the Focus Timer or Log Time Manually above.</p>
+        ) : (
+          <div className="space-y-2 max-h-72 overflow-y-auto custom-scroll pr-1">
+            {state.timeLogs.slice(0, 40).map((log) => {
+              const cat = state.categories.find((c) => c.id === log.categoryId);
+              return (
+                <div
+                  key={log.id}
+                  className="flex items-center justify-between gap-3 p-3 rounded-xl bg-surface-2/50 border border-border/70 text-xs"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="font-bold text-text truncate">{log.label}</div>
+                    <div className="text-[11px] text-muted">
+                      {log.date} · {cat?.name ?? 'General'} · {formatDuration(log.minutes)} · {log.source}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <ScorecardBadge value={log.scorecard} />
+                    <button
+                      type="button"
+                      onClick={() => onDeleteTimeLog(log.id)}
+                      className="p-1.5 rounded-lg text-muted hover:text-neg hover:bg-neg-soft"
+                      title="Remove this time log"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

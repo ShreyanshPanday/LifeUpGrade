@@ -283,7 +283,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {showResetModal &&
         createPortal(
           <div
-            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm"
+            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60"
             onClick={() => setShowResetModal(false)}
           >
             <div

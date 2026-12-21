@@ -29,7 +29,6 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-tile);
   box-shadow: var(--shadow-tile);
-  transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.25s ease;
 }
 
 .tile-card:hover {
@@ -74,10 +73,9 @@
   background: var(--text-muted);
 }
 
+/* Opaque high-contrast bar — avoids Android WebView backdrop-filter scroll crashes */
 .glass-bar {
-  background: color-mix(in srgb, var(--surface) 95%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: var(--surface);
   border-color: var(--border);
 }
 

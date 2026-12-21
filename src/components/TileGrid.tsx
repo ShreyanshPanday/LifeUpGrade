@@ -54,7 +54,10 @@ export const TileGrid: React.FC<TileGridProps> = ({
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const update = () => setContainerWidth(el.clientWidth || 1000);
+    const update = () => {
+      const next = Math.round(el.clientWidth || 1000);
+      setContainerWidth((prev) => (Math.abs(prev - next) >= 4 ? next : prev));
+    };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);

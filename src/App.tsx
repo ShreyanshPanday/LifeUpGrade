@@ -189,7 +189,7 @@ export default function App() {
     setToasts((prev) => [...prev.slice(-3), { id, title, message, kind }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 5200);
+    }, 3400);
   }, []);
 
   const triggerDeviceNotification = useCallback(
@@ -640,9 +640,37 @@ export default function App() {
     notify('Trip confirmed', purpose, 'success');
   };
 
+  const deleteTrip = (tripId: string) => {
+    setState((prev) => ({ ...prev, trips: prev.trips.filter((t) => t.id !== tripId) }));
+    notify('Trip removed', 'Removed entry from trip history.', 'info');
+  };
+
+  const clearTrips = () => {
+    setState((prev) => ({ ...prev, trips: [] }));
+    notify('Trip history cleared', 'All trip history entries removed.', 'info');
+  };
+
   const addPlace = (place: SavedPlace) => {
-    setState((prev) => ({ ...prev, places: [...prev.places, place] }));
+    setState((prev) => ({
+      ...prev,
+      places: [
+        ...(place.isHome ? prev.places.map((p) => ({ ...p, isHome: false })) : prev.places),
+        place,
+      ],
+    }));
     notify('Place saved', `${place.name} (${place.radiusMeters}m geofence)`, 'success');
+  };
+
+  const updatePlace = (placeId: string, patch: Partial<SavedPlace>) => {
+    setState((prev) => ({
+      ...prev,
+      places: prev.places.map((p) => {
+        if (p.id === placeId) return { ...p, ...patch };
+        if (patch.isHome) return { ...p, isHome: false };
+        return p;
+      }),
+    }));
+    notify('Place updated', patch.isHome ? 'Updated Home Base location.' : 'Updated GPS coordinates.', 'success');
   };
 
   const updatePlaceRadius = (placeId: string, radiusMeters: number) => {
@@ -653,7 +681,12 @@ export default function App() {
   };
 
   const deletePlace = (placeId: string) => {
-    setState((prev) => ({ ...prev, places: prev.places.filter((p) => p.id !== placeId) }));
+    setState((prev) => ({
+      ...prev,
+      places: prev.places.filter((p) => p.id !== placeId),
+      currentPlaceId: prev.currentPlaceId === placeId ? null : prev.currentPlaceId,
+    }));
+    notify('Place removed', 'Deleted saved location.', 'info');
   };
 
   // Reminders
@@ -944,7 +977,7 @@ export default function App() {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar */}
-        <header className="sticky top-0 z-30 glass-bar border-b px-4 md:px-6 py-3 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 glass-bar border-b px-4 md:px-6 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <img src="/icon.svg" alt="" className="w-7 h-7 rounded-lg md:hidden shrink-0" />
             <div className="min-w-0">
@@ -1186,6 +1219,10 @@ export default function App() {
                   ),
                 }))
               }
+              onDeleteIdentity={(id) => {
+                setState((prev) => ({ ...prev, identities: prev.identities.filter((g) => g.id !== id) }));
+                notify('Identity removed', 'Deleted identity goal.', 'info');
+              }}
             />
           )}
 
@@ -1201,9 +1238,12 @@ export default function App() {
               }
               onManualCheckIn={handleCheckIn}
               onAddPlace={addPlace}
+              onUpdatePlace={updatePlace}
               onUpdatePlaceRadius={updatePlaceRadius}
               onDeletePlace={deletePlace}
               onConfirmTrip={confirmTrip}
+              onDeleteTrip={deleteTrip}
+              onClearTrips={clearTrips}
             />
           )}
 
@@ -1226,9 +1266,18 @@ export default function App() {
             <WrapUpView
               state={state}
               onSaveWrapUp={saveWrapUp}
+              onDeleteWrapUp={(dk) => {
+                setState((prev) => {
+                  const next = { ...prev.wrapUps };
+                  delete next[dk];
+                  return { ...prev, wrapUps: next };
+                });
+                notify('Wrap-Up removed', `Deleted entry for ${dk}.`, 'info');
+              }}
               onApplyProposed={applyProposed}
               onDenyProposed={denyProposed}
               onConfirmTrip={confirmTrip}
+              onDeleteTrip={deleteTrip}
             />
           )}
 
@@ -1238,6 +1287,10 @@ export default function App() {
               onAddTimeLog={(log) => {
                 setState((prev) => ({ ...prev, timeLogs: [log, ...prev.timeLogs] }));
                 notify('Time logged', `${log.minutes} min → ${log.label}`, 'success');
+              }}
+              onDeleteTimeLog={(id) => {
+                setState((prev) => ({ ...prev, timeLogs: prev.timeLogs.filter((l) => l.id !== id) }));
+                notify('Time log removed', 'Deleted activity log.', 'info');
               }}
             />
           )}
@@ -1273,7 +1326,7 @@ export default function App() {
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 glass-bar border-t px-1 py-1.5 flex items-center justify-around overflow-x-auto">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 glass-bar border-t px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around overflow-x-auto">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = view === item.id;

@@ -2,16 +2,20 @@ import React, { useState } from 'react';
 import {
   CheckCircle2,
   Compass,
+  Home,
   MapPin,
   Navigation,
   Plus,
   Radio,
   Trash2,
   WifiOff,
+  X,
 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { Geolocation } from '@capacitor/geolocation';
 import type { AppState, SavedPlace } from '../../types';
 import { formatTime, uid } from '../../utils/date';
-import { formatDistance, distanceMeters } from '../../utils/geo';
+import { formatDistance, distanceMeters, hasValidCoords } from '../../utils/geo';
 
 interface LocationsViewProps {
   state: AppState;
@@ -19,9 +23,12 @@ interface LocationsViewProps {
   onToggleAuto: (enabled: boolean) => void;
   onManualCheckIn: (placeId: string | null, source?: 'manual' | 'simulated') => void;
   onAddPlace: (place: SavedPlace) => void;
+  onUpdatePlace: (placeId: string, patch: Partial<SavedPlace>) => void;
   onUpdatePlaceRadius: (placeId: string, radius: number) => void;
   onDeletePlace: (placeId: string) => void;
   onConfirmTrip: (tripId: string, purpose: string, categoryId: string) => void;
+  onDeleteTrip: (tripId: string) => void;
+  onClearTrips: () => void;
 }
 
 export const LocationsView: React.FC<LocationsViewProps> = ({
@@ -30,24 +37,62 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
   onToggleAuto,
   onManualCheckIn,
   onAddPlace,
+  onUpdatePlace,
   onUpdatePlaceRadius,
   onDeletePlace,
   onConfirmTrip,
+  onDeleteTrip,
+  onClearTrips,
 }) => {
   const [name, setName] = useState('');
-  const [kind, setKind] = useState<SavedPlace['kind']>('work');
+  const [kind, setKind] = useState<SavedPlace['kind']>('home');
   const [radiusMeters, setRadiusMeters] = useState(state.profile.defaultGeofenceRadius || 200);
-  const [lat, setLat] = useState('28.6200');
-  const [lng, setLng] = useState('77.2100');
+  const [lat, setLat] = useState('');
+  const [lng, setLng] = useState('');
   const [isHome, setIsHome] = useState(false);
   const [purposeDraft, setPurposeDraft] = useState<Record<string, string>>({});
   const [catDraft, setCatDraft] = useState<Record<string, string>>({});
+  const [gpsStatus, setGpsStatus] = useState<string | null>(null);
+  const [confirmClearTrips, setConfirmClearTrips] = useState(false);
+
+  const captureGPS = async (onSuccess: (latitude: number, longitude: number, accuracy: number) => void) => {
+    setGpsStatus('Reading GPS...');
+    try {
+      if (Capacitor.isNativePlatform()) {
+        let perm = await Geolocation.checkPermissions();
+        if (perm.location !== 'granted' && perm.coarseLocation !== 'granted') {
+          perm = await Geolocation.requestPermissions();
+        }
+        if (perm.location !== 'granted' && perm.coarseLocation !== 'granted') {
+          setGpsStatus('Permission denied. You can still enter coordinates manually.');
+          return;
+        }
+        const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 15000 });
+        onSuccess(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+        setGpsStatus(`GPS saved (±${Math.round(pos.coords.accuracy)}m)`);
+        return;
+      }
+      if (!navigator.geolocation) {
+        setGpsStatus('GPS unavailable in this browser.');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          onSuccess(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+          setGpsStatus(`GPS saved (±${Math.round(pos.coords.accuracy)}m)`);
+        },
+        (err) => setGpsStatus(err.message || 'Could not read GPS.'),
+        { enableHighAccuracy: false, timeout: 15000, maximumAge: 30000 }
+      );
+    } catch (err) {
+      setGpsStatus(err instanceof Error ? err.message : 'GPS failed.');
+    }
+  };
 
   const useCurrentGPS = () => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition((pos) => {
-      setLat(pos.coords.latitude.toFixed(6));
-      setLng(pos.coords.longitude.toFixed(6));
+    captureGPS((latitude, longitude) => {
+      setLat(latitude.toFixed(6));
+      setLng(longitude.toFixed(6));
     });
   };
 
@@ -215,6 +260,14 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
                 </select>
                 <button
                   type="button"
+                  onClick={() => onDeleteTrip(trip.id)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-surface border border-border text-neg text-xs font-bold hover:bg-neg-soft"
+                  title="Deny and remove this trip"
+                >
+                  <X className="w-3.5 h-3.5" /> Deny
+                </button>
+                <button
+                  type="button"
                   onClick={() =>
                     onConfirmTrip(
                       trip.id,
@@ -235,7 +288,8 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
       {/* Saved Places with 100m/200m Radius Sliders */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {state.places.map((p) => {
-          const dist = lastCoords ? distanceMeters(lastCoords.lat, lastCoords.lng, p.lat, p.lng) : null;
+          const valid = hasValidCoords(p);
+          const dist = lastCoords && valid ? distanceMeters(lastCoords.lat, lastCoords.lng, p.lat, p.lng) : null;
           return (
             <div key={p.id} className="tile-card p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
@@ -254,8 +308,15 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
                       )}
                     </div>
                     <div className="text-[11px] text-muted capitalize">
-                      {p.kind} · {p.lat.toFixed(4)}, {p.lng.toFixed(4)}
-                      {dist !== null && ` · ${formatDistance(dist)} away`}
+                      {p.kind} ·{' '}
+                      {valid ? (
+                        <>
+                          {p.lat.toFixed(4)}, {p.lng.toFixed(4)}
+                          {dist !== null && ` · ${formatDistance(dist)} away`}
+                        </>
+                      ) : (
+                        <span className="text-accent font-semibold">GPS not set yet</span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -263,9 +324,33 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
                   type="button"
                   onClick={() => onDeletePlace(p.id)}
                   className="p-1.5 rounded-lg text-muted hover:text-neg hover:bg-neg-soft"
+                  title="Remove place"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    captureGPS((latitude, longitude) =>
+                      onUpdatePlace(p.id, { lat: latitude, lng: longitude })
+                    )
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-accent-soft text-accent text-[11px] font-semibold hover:opacity-85"
+                >
+                  <Compass className="w-3 h-3" /> Update GPS Here
+                </button>
+                {!p.isHome && (
+                  <button
+                    type="button"
+                    onClick={() => onUpdatePlace(p.id, { isHome: true, kind: 'home' })}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-surface-2 border border-border text-text text-[11px] font-semibold hover:border-accent"
+                  >
+                    <Home className="w-3 h-3" /> Set as Home
+                  </button>
+                )}
               </div>
 
               <div className="space-y-1">
@@ -305,9 +390,28 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
 
       {/* Add Place Form */}
       <form onSubmit={handleAddPlace} className="tile-card p-5 space-y-3">
-        <h2 className="text-sm font-bold text-text flex items-center gap-1.5">
-          <Plus className="w-4 h-4 text-accent" /> Add Saved Place
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-text flex items-center gap-1.5">
+            <Plus className="w-4 h-4 text-accent" /> Add Home or Other Saved Place
+          </h2>
+          <div className="flex flex-wrap gap-1.5">
+            {(['Home', 'Work', 'College', 'School', 'Gym', 'Library'] as const).map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => {
+                  setName(preset);
+                  const k = preset.toLowerCase() as SavedPlace['kind'];
+                  setKind(k);
+                  setIsHome(preset === 'Home');
+                }}
+                className="px-2.5 py-1 rounded-lg bg-surface-2 border border-border text-[11px] font-semibold hover:border-accent hover:text-accent"
+              >
+                + {preset}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <input
             required
@@ -351,6 +455,7 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
             >
               <Compass className="w-3.5 h-3.5 text-accent" /> Use Current GPS
             </button>
+            {gpsStatus && <span className="text-[11px] text-accent font-medium">{gpsStatus}</span>}
             <label className="flex items-center gap-1.5 text-xs text-muted">
               Radius:
               <select
@@ -384,34 +489,79 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
 
       {/* Recent Trip History */}
       <div className="tile-card p-5 space-y-3">
-        <h2 className="text-sm font-bold text-text">Location &amp; Trip History</h2>
-        <div className="space-y-2 max-h-72 overflow-y-auto custom-scroll pr-1">
-          {[...state.trips].reverse().map((trip) => (
-            <div
-              key={trip.id}
-              className="flex items-center justify-between gap-3 p-3 rounded-xl bg-surface-2/50 border border-border/70 text-xs"
-            >
-              <div className="min-w-0">
-                <div className="font-bold text-text truncate">{trip.placeName}</div>
-                <div className="text-[11px] text-muted">
-                  {trip.date} · {formatTime(trip.arrivedAt)}
-                  {trip.leftAt ? ` – ${formatTime(trip.leftAt)}` : ' – Now'} · {trip.source}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-text">Location &amp; Trip History ({state.trips.length})</h2>
+          {state.trips.length > 0 &&
+            (!confirmClearTrips ? (
+              <button
+                type="button"
+                onClick={() => setConfirmClearTrips(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-neg-soft text-neg text-[11px] font-semibold hover:opacity-90"
+              >
+                <Trash2 className="w-3 h-3" /> Clear History
+              </button>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearTrips(false)}
+                  className="px-2.5 py-1 rounded-xl bg-surface-2 text-[11px] font-semibold text-muted"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearTrips();
+                    setConfirmClearTrips(false);
+                  }}
+                  className="px-2.5 py-1 rounded-xl bg-neg text-white text-[11px] font-bold"
+                >
+                  Confirm Clear All
+                </button>
+              </div>
+            ))}
+        </div>
+
+        {state.trips.length === 0 ? (
+          <p className="text-xs text-muted">No trips logged yet. Check in above or turn on Auto-Detect GPS.</p>
+        ) : (
+          <div className="space-y-2 max-h-72 overflow-y-auto custom-scroll pr-1">
+            {[...state.trips].reverse().map((trip) => (
+              <div
+                key={trip.id}
+                className="flex items-center justify-between gap-3 p-3 rounded-xl bg-surface-2/50 border border-border/70 text-xs"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold text-text truncate">{trip.placeName}</div>
+                  <div className="text-[11px] text-muted">
+                    {trip.date} · {formatTime(trip.arrivedAt)}
+                    {trip.leftAt ? ` – ${formatTime(trip.leftAt)}` : ' – Now'} · {trip.source}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {trip.confirmed ? (
+                    <span className="px-2 py-0.5 rounded-full bg-pos-soft text-pos font-semibold text-[11px]">
+                      {trip.purpose || 'Confirmed'}
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full bg-accent-soft text-accent font-semibold text-[11px]">
+                      Needs Confirmation
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onDeleteTrip(trip.id)}
+                    className="p-1.5 rounded-lg text-muted hover:text-neg hover:bg-neg-soft"
+                    title="Remove this trip"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
-              <div className="text-right shrink-0">
-                {trip.confirmed ? (
-                  <span className="px-2 py-0.5 rounded-full bg-pos-soft text-pos font-semibold text-[11px]">
-                    {trip.purpose || 'Confirmed'}
-                  </span>
-                ) : (
-                  <span className="px-2 py-0.5 rounded-full bg-accent-soft text-accent font-semibold text-[11px]">
-                    Needs Confirmation
-                  </span>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
